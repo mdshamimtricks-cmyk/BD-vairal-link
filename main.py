@@ -33,7 +33,7 @@ API_TOKEN = '8766131084:AAEmRHrLkutL6-FRiHOEN2W0N8pPi_5JF18'
 ADMIN_ID = 6747980201
 
 # Vercel এ deploy করার পর পাওয়া Mini App Link
-MINI_APP_URL = "https://google.com" 
+MINI_APP_URL = "https://mdshamimtricks-cmyk.github.io/BD-vairal-link/" 
 
 bot = telebot.TeleBot(API_TOKEN)
 user_data = {}
