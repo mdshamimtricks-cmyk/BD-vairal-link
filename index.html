@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Hub Mini App</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background-color: #0b1329; color: #ffffff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    </style>
+</head>
+<body class="p-4">
+
+    <!-- Header Section -->
+    <div class="text-center mb-6">
+        <h1 class="text-2xl font-bold text-blue-400 tracking-wide">🎬 Watch & Earn Hub</h1>
+        <p class="text-xs text-slate-400 mt-1">Complete ads to unlock and watch premium videos</p>
+    </div>
+
+    <!-- Video Feed Container -->
+    <div id="video-feed" class="max-w-md mx-auto space-y-6">
+        <p class="text-center text-sm text-slate-400">Loading videos...</p>
+    </div>
+
+    <script>
+        Telegram.WebApp.ready();
+        Telegram.WebApp.expand();
+
+        // Monetag Ad Direct Link
+        const AD_LINK = "https://omg10.com/4/11679592";
+        const DEFAULT_THUMB = "https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?w=500&q=80";
+
+        // Replit Flask Backend URL (ভিডিও ডেটা লোড করার জন্য)
+        // Replit Host করার পর পাওয়া URL টি এখানে বসাবেন (যেমন: https://your-repl-name.username.repl.co/api/videos)
+        const REPLIT_API_URL = "YOUR_REPLIT_WEB_URL/api/videos";
+
+        let videoList = [];
+
+        async function fetchVideos() {
+            try {
+                const response = await fetch(REPLIT_API_URL);
+                if (response.ok) {
+                    videoList = await response.json();
+                    renderVideos();
+                } else {
+                    renderFallback();
+                }
+            } catch (error) {
+                renderFallback();
+            }
+        }
+
+        function renderFallback() {
+            // Replit লিঙ্ক যুক্ত না থাকা পর্যন্ত ডেমো ডেটা শো করবে
+            videoList = [
+                {
+                    id: 1,
+                    caption: "🔥 Exclusive Action Trailer Video!",
+                    thumb_url: "",
+                    video_url: "https://www.w3schools.com/html/mov_bbb.mp4",
+                    required_ads: 2
+                }
+            ];
+            renderVideos();
+        }
+
+        function renderVideos() {
+            const feed = document.getElementById('video-feed');
+            feed.innerHTML = '';
+
+            if(videoList.length === 0) {
+                feed.innerHTML = `<p class="text-center text-sm text-slate-400">No videos uploaded yet.</p>`;
+                return;
+            }
+
+            videoList.forEach((vid, index) => {
+                vid.watched_ads = vid.watched_ads || 0;
+                const thumb = vid.thumb_url && vid.thumb_url.trim() !== "" ? vid.thumb_url : DEFAULT_THUMB;
+                
+                const card = document.createElement('div');
+                card.className = "bg-slate-900 rounded-xl overflow-hidden shadow-2xl border border-slate-800 p-4 space-y-4";
+                
+                card.innerHTML = `
+                    <div id="media-container-${index}" class="relative rounded-lg overflow-hidden bg-black aspect-video flex items-center justify-center border border-slate-800">
+                        <img id="thumb-${index}" src="${thumb}" class="w-full h-full object-cover">
+                        <video id="player-${index}" controls class="w-full h-full hidden">
+                            <source src="${vid.video_url}" type="video/mp4">
+                            Your browser does not support the video tag.
+                        </video>
+                    </div>
+
+                    <p class="text-sm text-slate-200 font-semibold leading-relaxed">${vid.caption}</p>
+
+                    <div class="flex items-center justify-between text-xs text-slate-400 bg-slate-800/50 p-2.5 rounded-lg border border-slate-700/50">
+                        <span>Required Ads: <strong class="text-blue-400">${vid.required_ads}</strong></span>
+                        <span id="status-${index}" class="text-amber-400 font-bold">Progress: ${vid.watched_ads}/${vid.required_ads}</span>
+                    </div>
+
+                    <button id="ad-btn-${index}" onclick="handleAdClick(${index})" class="w-full bg-blue-600 hover:bg-blue-500 active:scale-98 text-white py-3 rounded-lg font-bold transition duration-200 text-sm shadow-lg shadow-blue-600/30">
+                        📢 Watch Ad (${vid.watched_ads + 1}/${vid.required_ads})
+                    </button>
+
+                    <button id="play-btn-${index}" onclick="playVideo(${index})" class="w-full bg-emerald-600 hover:bg-emerald-500 active:scale-98 text-white py-3 rounded-lg font-bold hidden transition duration-200 text-sm shadow-lg shadow-emerald-600/30">
+                        ▶ Play Video Now
+                    </button>
+                `;
+                feed.appendChild(card);
+            });
+        }
+
+        function handleAdClick(index) {
+            // Monetag Direct Link Open
+            window.open(AD_LINK, '_blank');
+            
+            videoList[index].watched_ads += 1;
+            const vid = videoList[index];
+
+            const statusText = document.getElementById(`status-${index}`);
+            const adBtn = document.getElementById(`ad-btn-${index}`);
+            const playBtn = document.getElementById(`play-btn-${index}`);
+
+            statusText.innerText = `Progress: ${vid.watched_ads}/${vid.required_ads}`;
+
+            if (vid.watched_ads < vid.required_ads) {
+                adBtn.innerText = `📢 Watch Ad (${vid.watched_ads + 1}/${vid.required_ads})`;
+            } else {
+                statusText.className = "text-emerald-400 font-bold";
+                statusText.innerText = "✅ Unlocked: Ready to Play";
+                adBtn.classList.add('hidden');
+                playBtn.classList.remove('hidden');
+            }
+        }
+
+        function playVideo(index) {
+            document.getElementById(`thumb-${index}`).classList.add('hidden');
+            const player = document.getElementById(`player-${index}`);
+            player.classList.remove('hidden');
+            player.play();
+        }
+
+        fetchVideos();
+    </script>
+</body>
+</html>
