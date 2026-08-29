@@ -3,102 +3,173 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Watch & Earn Mini App</title>
+    <title>Watch & Earn Video Hub</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         body { background-color: #0b141d; color: #ffffff; font-family: sans-serif; }
     </style>
 </head>
-<body class="p-4 flex flex-col items-center justify-center min-h-screen">
+<body class="p-4">
 
-    <!-- App Header -->
-    <div class="w-full max-w-md bg-gray-800 p-4 rounded-xl shadow-lg text-center mb-4">
+    <!-- Header Section -->
+    <div class="text-center mb-6">
         <h1 class="text-xl font-bold text-yellow-400">🎬 BD VIRAL LINK ALL</h1>
-        <p class="text-sm text-gray-400 mt-1">বিজ্ঞাপনটি সম্পূর্ণ দেখুন এবং পয়েন্ট আর্ন করুন!</p>
+        <p class="text-xs text-slate-400 mt-1">বিজ্ঞাপনটি সম্পূর্ণ দেখুন এবং ভিডিও প্লে করুন!</p>
     </div>
 
-    <!-- Video & Ad Box -->
-    <div class="w-full max-w-md bg-gray-900 border border-gray-700 p-4 rounded-xl shadow-xl text-center">
-        
-        <!-- Ad Watch Status Banner -->
-        <div id="status-box" class="bg-blue-900/40 border border-blue-500/50 p-3 rounded-lg mb-4 text-sm text-blue-200">
-            বিজ্ঞাপন দেখতে নিচে **Watch Ad** বাটনে চাপ দিন।
-        </div>
-
-        <!-- Action Button -->
-        <button id="watch-btn" onclick="startAdWatch()" class="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-bold py-3 px-6 rounded-lg transition duration-200 shadow-md">
-            ▶️ Watch Ad (Earn Points)
-        </button>
+    <!-- Video Feed Container -->
+    <div id="video-feed" class="max-w-md mx-auto space-y-6">
+        <p class="text-center text-sm text-slate-400">ভিডিও লোড হচ্ছে...</p>
     </div>
 
     <script>
-        // Telegram WebApp Initialization
         const tg = window.Telegram.WebApp;
+        tg.ready();
         tg.expand();
 
-        // 📌 আপনার Direct Ad Link এখানে বসান (Monetag / Adsterra Direct Link)
-        const AD_DIRECT_LINK = "https://omg10.com/4/11679592"; // এখানে আপনার আসল Direct Ad URL দিন
+        // 📌 আপনার Monetag / Adsterra Direct Link
+        const AD_DIRECT_LINK = "https://omg10.com/4/11679592";
+        
+        // 📌 Render Backend API URL (আপনার Render অ্যাপের আসল লিঙ্ক দিন)
+        const RENDER_API_URL = "https://bd-vairal-link.onrender.com/api/videos";
+        
+        const DEFAULT_THUMB = "https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?w=500&q=80";
+        const AD_REQUIRED_SECONDS = 15; // ইউজারকে কমপক্ষে কত সেকেন্ড অ্যাডে থাকতে হবে
 
-        const AD_REQUIRED_SECONDS = 15; // কত সেকেন্ড ইউজারকে অ্যাডে থাকতে হবে
+        let videoList = [];
+        let activeAdIndex = null;
         let adStartTime = 0;
-        let isWatchingAd = false;
 
-        function startAdWatch() {
-            const btn = document.getElementById('watch-btn');
-            const statusBox = document.getElementById('status-box');
+        async function fetchVideos() {
+            try {
+                const response = await fetch(RENDER_API_URL);
+                if (response.ok) {
+                    videoList = await response.json();
+                    renderVideos();
+                } else {
+                    renderFallback();
+                }
+            } catch (error) {
+                renderFallback();
+            }
+        }
 
-            // Save start time and state
+        function renderFallback() {
+            // API ব্যাকএন্ডের সমস্যা থাকলে ডেমো ডাটা শো করবে
+            videoList = [
+                {
+                    id: 1,
+                    caption: "🔥 Exclusive Action Video!",
+                    thumb_url: "",
+                    video_url: "https://www.w3schools.com/html/mov_bbb.mp4",
+                    required_ads: 2
+                }
+            ];
+            renderVideos();
+        }
+
+        function renderVideos() {
+            const feed = document.getElementById('video-feed');
+            feed.innerHTML = '';
+
+            if(!videoList || videoList.length === 0) {
+                feed.innerHTML = `<p class="text-center text-sm text-slate-400">এখনো কোনো ভিডিও আপলোড করা হয়নি।</p>`;
+                return;
+            }
+
+            videoList.forEach((vid, index) => {
+                vid.watched_ads = vid.watched_ads || 0;
+                const thumb = vid.thumb_url && vid.thumb_url.trim() !== "" ? vid.thumb_url : DEFAULT_THUMB;
+                
+                const card = document.createElement('div');
+                card.className = "bg-slate-900 rounded-xl overflow-hidden shadow-2xl border border-slate-800 p-4 space-y-4";
+                
+                card.innerHTML = `
+                    <div id="media-container-${index}" class="relative rounded-lg overflow-hidden bg-black aspect-video flex items-center justify-center border border-slate-800">
+                        <img id="thumb-${index}" src="${thumb}" class="w-full h-full object-cover">
+                        <video id="player-${index}" controls class="w-full h-full hidden">
+                            <source src="${vid.video_url}" type="video/mp4">
+                        </video>
+                    </div>
+
+                    <p class="text-sm text-slate-200 font-semibold leading-relaxed">${vid.caption}</p>
+
+                    <div id="status-box-${index}" class="flex items-center justify-between text-xs text-slate-400 bg-slate-800/50 p-2.5 rounded-lg border border-slate-700/50">
+                        <span>Required Ads: <strong class="text-blue-400">${vid.required_ads}</strong></span>
+                        <span id="status-${index}" class="text-amber-400 font-bold">Progress: ${vid.watched_ads}/${vid.required_ads}</span>
+                    </div>
+
+                    <button id="ad-btn-${index}" onclick="startAdWatch(${index})" class="w-full bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white py-3 rounded-lg font-bold transition duration-200 text-sm shadow-lg">
+                        📢 Watch Ad (${vid.watched_ads + 1}/${vid.required_ads})
+                    </button>
+
+                    <button id="play-btn-${index}" onclick="playVideo(${index})" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-3 rounded-lg font-bold hidden transition duration-200 text-sm shadow-lg">
+                        ▶ Play Video Now
+                    </button>
+                `;
+                feed.appendChild(card);
+            });
+        }
+
+        function startAdWatch(index) {
+            activeAdIndex = index;
             adStartTime = Date.now();
-            isWatchingAd = true;
 
-            // Open Ad in Chrome / External Browser
+            const statusBox = document.getElementById(`status-box-${index}`);
+            statusBox.innerHTML = `<span class="text-yellow-400 font-bold w-full text-center">⏳ কমপক্ষে ${AD_REQUIRED_SECONDS} সেকেন্ড বিজ্ঞাপনে অবস্থান করুন...</span>`;
+
+            // Open Direct Link
             if (tg.openLink) {
                 tg.openLink(AD_DIRECT_LINK);
             } else {
                 window.open(AD_DIRECT_LINK, '_blank');
             }
-
-            // Update UI
-            btn.disabled = true;
-            btn.classList.add('opacity-50', 'cursor-not-allowed');
-            statusBox.className = "bg-yellow-900/40 border border-yellow-500/50 p-3 rounded-lg mb-4 text-sm text-yellow-200";
-            statusBox.innerText = `⏳ বিজ্ঞাপনটি কমপক্ষে ${AD_REQUIRED_SECONDS} সেকেন্ড দেখুন...`;
         }
 
-        // Detect when user comes back to Mini App from Chrome/Ad
+        // Return from Ad validation
         window.addEventListener("focus", function() {
-            if (!isWatchingAd) return;
+            if (activeAdIndex === null) return;
 
+            const index = activeAdIndex;
             const timeSpent = Math.floor((Date.now() - adStartTime) / 1000);
-            const btn = document.getElementById('watch-btn');
-            const statusBox = document.getElementById('status-box');
+            const vid = videoList[index];
+
+            const statusBox = document.getElementById(`status-box-${index}`);
+            const statusText = document.getElementById(`status-${index}`);
+            const adBtn = document.getElementById(`ad-btn-${index}`);
+            const playBtn = document.getElementById(`play-btn-${index}`);
 
             if (timeSpent >= AD_REQUIRED_SECONDS) {
-                // SUCCESS: User watched the ad completely
-                isWatchingAd = false;
-                statusBox.className = "bg-green-900/40 border border-green-500/50 p-3 rounded-lg mb-4 text-sm text-green-300 font-semibold";
-                statusBox.innerText = `✅ Success! আপনি ${timeSpent} সেকেন্ড অ্যাড দেখেছেন। পয়েন্ট যোগ হয়েছে!`;
+                vid.watched_ads += 1;
                 
-                btn.disabled = false;
-                btn.classList.remove('opacity-50', 'cursor-not-allowed');
-
-                // Send completion signal to backend / Telegram user if needed
-                if (tg.sendData) {
-                    tg.sendData(JSON.stringify({ status: "success", time: timeSpent }));
+                if (vid.watched_ads < vid.required_ads) {
+                    statusBox.innerHTML = `
+                        <span>Required Ads: <strong class="text-blue-400">${vid.required_ads}</strong></span>
+                        <span id="status-${index}" class="text-amber-400 font-bold">Progress: ${vid.watched_ads}/${vid.required_ads}</span>
+                    `;
+                    adBtn.innerText = `📢 Watch Ad (${vid.watched_ads + 1}/${vid.required_ads})`;
+                } else {
+                    statusBox.innerHTML = `<span class="text-emerald-400 font-bold w-full text-center">✅ Unlocked: দেখার জন্য তৈরি!</span>`;
+                    adBtn.classList.add('hidden');
+                    playBtn.classList.remove('hidden');
                 }
-
             } else {
-                // FAILED: User closed/returned early
                 const remaining = AD_REQUIRED_SECONDS - timeSpent;
-                statusBox.className = "bg-red-900/40 border border-red-500/50 p-3 rounded-lg mb-4 text-sm text-red-300";
-                statusBox.innerText = `❌ অ্যাড দেখা অসম্পূর্ণ! আরো ${remaining} সেকেন্ড অ্যাডে থাকতে হবে।`;
-
-                btn.disabled = false;
-                btn.classList.remove('opacity-50', 'cursor-not-allowed');
-                isWatchingAd = false;
+                statusBox.innerHTML = `<span class="text-red-400 font-bold w-full text-center">❌ অসম্পূর্ণ! আরো ${remaining} সেকেন্ড অ্যাড দেখতে হতো।</span>`;
             }
+
+            activeAdIndex = null;
         });
+
+        function playVideo(index) {
+            document.getElementById(`thumb-${index}`).classList.add('hidden');
+            const player = document.getElementById(`player-${index}`);
+            player.classList.remove('hidden');
+            player.play();
+        }
+
+        fetchVideos();
     </script>
 </body>
-    </html>
+</html>
