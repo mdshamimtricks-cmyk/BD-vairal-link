@@ -1,16 +1,16 @@
 import os
 import json
 import threading
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify
 import telebot
 from telebot import types
 
-# ----------------- FLASK SERVER (For 24/7 Replit Uptime & API) -----------------
-app = Flask('')
+# ----------------- FLASK SERVER (Render Port Binding) -----------------
+app = Flask(__name__)
 
 @app.route('/')
 def home():
-    return "Telegram Video Bot Status: ONLINE (24/7 Active)"
+    return "Render Bot Status: ONLINE (24/7 Active)"
 
 @app.route('/api/videos', methods=['GET'])
 def get_videos():
@@ -19,23 +19,20 @@ def get_videos():
             with open('videos.json', 'r', encoding='utf-8') as f:
                 videos = json.load(f)
                 return jsonify(videos)
-        except Exception as e:
+        except Exception:
             return jsonify([])
     return jsonify([])
 
 def run_flask():
-    app.run(host='0.0.0.0', port=8080)
-
-def keep_alive():
-    t = threading.Thread(target=run_flask)
-    t.daemon = True
-    t.start()
+    # Render-এর দেয়া PORT ইনভায়রনমেন্ট ভেরিয়েবল রিড করা
+    port = int(os.environ.get("PORT", 8080))
+    app.run(host='0.0.0.0', port=port)
 
 # ----------------- TELEGRAM BOT CONFIGURATION -----------------
 API_TOKEN = '8766131084:AAEmRHrLkutL6-FRiHOEN2W0N8pPi_5JF18'
 ADMIN_ID = 6747980201
 
-# Vercel এ deploy করার পর পাওয়া Mini App Link টি নিচে 'YOUR_VERCEL_APP_URL' এর জায়গায় বসাবেন
+# Vercel এ deploy করার পর পাওয়া Mini App Link
 MINI_APP_URL = "https://your-app-name.vercel.app" 
 
 bot = telebot.TeleBot(API_TOKEN)
@@ -76,14 +73,13 @@ def process_caption(message):
 
 def process_video(message):
     if message.video:
-        # Telegram File Direct Link Builder
         file_info = bot.get_file(message.video.file_id)
         video_url = f"https://api.telegram.org/file/bot{API_TOKEN}/{file_info.file_path}"
         user_data['video_url'] = video_url
     elif message.text and message.text.startswith("http"):
         user_data['video_url'] = message.text
     else:
-        bot.reply_to(message, "❌ ভুল ফরম্যাট! অনুগ্রহ করে একটি ভিডিও পাঠাতেন অথবা MP4 লিংক দিন। আবার /upload দিয়ে চেষ্টা করুন।")
+        bot.reply_to(message, "❌ ভুল ফরম্যাট! একটি ভিডিও পাঠাতেন অথবা MP4 লিঙ্ক দিন। আবার /upload দিন।")
         return
 
     markup = types.ReplyKeyboardMarkup(one_time_keyboard=True, resize_keyboard=True)
@@ -123,6 +119,10 @@ def process_ads_count(message):
         bot.reply_to(message, "❌ অবশ্যই একটি সংখ্যা দিতে হবে। আবার চেষ্টা করুন।")
 
 if __name__ == "__main__":
-    keep_alive()
-    print("🤖 Bot starts polling...")
+    # Flask কে আলাদা থ্রেডে রান করানো
+    t = threading.Thread(target=run_flask)
+    t.daemon = True
+    t.start()
+
+    print("🤖 Bot is polling on Render...")
     bot.infinity_polling()
